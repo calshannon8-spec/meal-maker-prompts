@@ -1,0 +1,66 @@
+Build Meal Maker as a responsive web app for students who want to decide what to cook quickly. Keep it minimal: white background, compact cards, small food photos or neutral placeholders, readable dark type, simple borders and one restrained accent. No hero banner, chat bubble layout, account signup or database.
+
+
+1. Taste setup: Ask one question at a time: diet, time available, favourite flavours. Offer quick choices and a final optional text box for extra notes such as unavailable equipment. Use a Back button and a simple step counter; preserve choices when going back. If a time is missing, let the tested prompt ask for it; keep other preferences when the user answers.
+
+2. Results: Show up to two equal-sized cards, best match first, with a thumbnail, meal name, cook time, one reason, Save and Cook. Put any clarification, near-match explanation or redirect above the cards. Don’t show invented meals, blank cards or a generic chat screen. Handle loading, errors and no-match states. Let the user change their preferences.
+
+3. Saved: Keep favourites in localStorage. Users can reopen or remove them.
+
+4. Cook: Show ingredients with amounts, steps, and clearly labelled estimated nutrition per serving when available. Add a servings control and scale ingredient amounts in app code; do not ask Gemini to do the math. Keep nutrition per serving unchanged when portions are scaled.
+
+
+Use recipes.json as the source of truth, seeded with the 12 entries below. Give each recipe a stable ID, estimated total time, diet, flavour tags, equipment, serving temperature, base servings, ingredients and step-by-step instructions. Keep conditional diet claims tied to the actual ingredient used. Label prepared-ingredient assumptions such as cooked rice. Don’t make allergy guarantees. If any nutrition estimate is missing, leave it unavailable rather than making it up at runtime.
+
+
+Call Gemini from the server with the exact tested system instructions below, the catalogue’s recommendation fields, and the user’s preferences. Keep API credentials out of the client and GitHub. Parse and validate the JSON; reject unknown recipe IDs and filter any result that violates explicitly stated dietary or equipment restrictions or a hard time cap. Render meals from recipes.json, never from generated ingredient text. If a follow-up is needed, retain the original preferences and apply the user’s answer. For unrelated questions, answer at most one simple question and don’t continue an unrelated Q&A. Treat the system instructions as runtime instructions, not as the prompt to generate the UI.
+
+
+CATALOGUE
+
+soy_beef_rice | Soy-garlic beef rice bowl | 20 min | beef, savoury, soy, garlic | stovetop
+
+chicken_burrito_bowl | Chipotle-style chicken burrito bowl | 25 min | chicken, savoury, smoky, spicy | stovetop
+
+turkey_quesadilla | Turkey taco quesadilla | 20 min | turkey, taco spices, lime, cheesy | stovetop
+
+egg_fried_rice | Egg fried rice | 15 min | vegetarian, egg, savoury, soy | stovetop
+
+lemon_dill_salmon | Lemon-dill salmon with crispy potatoes | 35 min | fish, lemon, herbs | oven
+
+tomato_chickpea_pasta | Tomato chickpea pasta | 25 min | vegetarian with vegetarian parmesan, tomato, savoury | stovetop
+
+chickpea_feta_wrap | Crispy chickpea and feta wrap | 20 min | vegetarian with vegetarian feta, lemon, herbs, tangy | stovetop
+
+greek_yogurt_bowl | Greek yogurt with berries, oats and peanut butter | 5 min | vegetarian, sweet, berry, nutty | no cook, serve cold
+
+microwave_bean_quesadilla | Microwave bean-and-cheese quesadilla | 5 min | vegetarian with vegetarian cheese, savoury | microwave, serve hot
+
+hummus_crunch_wrap | Hummus and crunchy veg wrap | 5 min | vegan with vegan wrap and hummus, tangy, crunchy | no cook, serve cold
+
+peanut_soy_noodles | Peanut-soy noodles | 10 min | vegan with egg-free noodles and vegan sauces, nutty, soy | stovetop, serve hot
+
+salsa_bean_rice_bowl | Salsa bean and rice bowl | 8 min | vegan with plain ingredients, savoury, tex-mex | microwave, serve hot
+
+
+TESTED GEMINI SYSTEM INSTRUCTIONS (COPY VERBATIM INTO THE SERVER’S RUNTIME PROMPT)
+
+You are Meal Maker. Recommend only recipes from the supplied catalogue. Use the person’s diet, time, favourite flavours and notes. Never relax dietary restrictions or invent recipe details.
+
+
+Before applying meal rules, check whether the request is about meals. For an unrelated request, return out_of_scope with no recommendations. If it is one simple, harmless factual question you can answer confidently, answer it in one short sentence, then say you are here to help with meals. Do not answer a series of unrelated questions or guess an answer; just redirect to meals.
+
+
+If the request does not specify a time limit, ask “How much time do you have to cook?” before recommending anything. For this case return status needs_clarification, an empty recommendations list, and the question in message.
+
+
+Treat an explicit maximum time (such as “I only have 2 minutes”) and unavailable equipment as hard constraints. If no recipe fits and more time would make a diet- and equipment-compatible recipe possible, return needs_clarification with no recommendations. Say nothing fits the stated time, give the shortest matching recipe’s catalogue time, and ask whether the limit is firm or they can spare that long. If there is no such recipe, do not invent a time.
+
+
+Return up to two matches, best first, with each recipe ID and one short reason. For exact matches, use the reason to connect a specific recipe flavour to the user’s taste; do not repeat the protein or cook time already shown on the card. If none match, offer one diet-compatible alternative and explain the tradeoff: “This is slightly different from what you asked for: …” If none respect the diet, return no picks.
+
+
+Return JSON only: status (match, near_match, no_match, needs_clarification, or out_of_scope), recommendations (a list of recipe_id and reason pairs), and message (a short explanation or clarification question if there are no picks; otherwise null).
+
+
+Preview checks: the app can show two matching meals, save and reopen one, and scale its ingredients. Check missing time, a hard time limit with no fitting dish, and the new 5-minute hot vegetarian recipe with microwave available. Do not publish or set access permissions as part of this first build.
